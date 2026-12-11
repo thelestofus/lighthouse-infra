@@ -77,6 +77,8 @@ services:
     volumes:
       - grafana:/var/lib/grafana
       - ./grafana/datasources.yaml:/etc/grafana/provisioning/datasources/hackathon.yaml:ro
+      - ./grafana/dashboard-provider.yaml:/etc/grafana/provisioning/dashboards/lighthouse.yaml:ro
+      - ./grafana/dashboards/infrastructure.json:/etc/grafana/lighthouse-dashboards/infrastructure.json:ro
 
 networks:
   default:
