@@ -1,0 +1,78 @@
+#!/bin/bash
+set -euo pipefail
+cd "$(dirname "$0")"
+umask 077
+case "$(hostname -s)" in
+  hack26-g6-vm04) node=vm04; ip=10.208.1.35 ;;
+  hack26-g6-vs01) node=vs01; ip=10.208.1.5 ;;
+  hack26-g6-vm01) node=vm01; ip=10.208.1.11 ;;
+  *) exit 1 ;;
+esac
+source=/etc/hackathon-redundancy/$node/redis
+root=/etc/hackathon-cache
+image=$(docker compose config --images | head -1)
+uid=$(docker run --rm "$image" id -u redis)
+install -d -m 700 -o "$uid" "$root/tls" "$root/sentinel"
+for file in server.crt server.key ca.crt; do install -m 400 -o "$uid" "$source/$file" "$root/tls/$file"; done
+tls_config() {
+  cat <<SETTINGS
+bind 127.0.0.1 $ip
+port 0
+tls-cert-file /tls/server.crt
+tls-key-file /tls/server.key
+tls-ca-cert-file /tls/ca.crt
+tls-auth-clients no
+tls-replication yes
+SETTINGS
+}
+if [[ ! -e "$root/sentinel/sentinel.conf" ]]; then
+  {
+    tls_config
+    cat <<SETTINGS
+tls-port 26379
+requirepass $(cat "$source/discovery")
+sentinel monitor hackathon-cache 10.208.1.35 6379 2
+sentinel announce-ip $ip
+sentinel announce-port 26379
+sentinel auth-user hackathon-cache sentinel
+sentinel auth-pass hackathon-cache $(cat "$source/sentinel")
+sentinel down-after-milliseconds hackathon-cache 10000
+sentinel failover-timeout hackathon-cache 60000
+SETTINGS
+  } > "$root/sentinel/sentinel.conf.new"
+  chown "$uid" "$root/sentinel/sentinel.conf.new"
+  mv "$root/sentinel/sentinel.conf.new" "$root/sentinel/sentinel.conf"
+fi
+if [[ "$node" != vm01 ]]; then
+  install -d -m 700 -o "$uid" "$root/redis" /var/lib/hackathon-cache
+  if [[ ! -e "$root/redis/redis.conf" ]]; then
+    {
+      tls_config
+      cat <<SETTINGS
+tls-port 6379
+dir /data
+appendonly yes
+appendfsync everysec
+maxmemory 256mb
+maxmemory-policy noeviction
+replica-announce-ip $ip
+replica-announce-port 6379
+masteruser replica
+masterauth $(cat "$source/replica")
+aclfile /config/users.acl
+SETTINGS
+      if [[ "$node" = vs01 ]]; then echo 'replicaof 10.208.1.35 6379'; fi
+    } > "$root/redis/redis.conf.new"
+    {
+      echo 'user default off'
+      echo "user admin on >$(cat "$source/admin") ~* &* +@all"
+      echo "user replica on >$(cat "$source/replica") +ping +psync +replconf"
+      echo "user sentinel on >$(cat "$source/sentinel") &* +multi +slaveof +replicaof +ping +exec +subscribe +config|rewrite +role +publish +info +client|setname +client|kill +script|kill"
+    } > "$root/redis/users.acl"
+    chown "$uid" "$root/redis/"{users.acl,redis.conf.new}
+    mv "$root/redis/redis.conf.new" "$root/redis/redis.conf"
+  fi
+  docker compose --profile data up -d
+else
+  docker compose up -d sentinel
+fi

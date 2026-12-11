@@ -1,0 +1,29 @@
+#!/bin/bash
+set -euo pipefail
+archive=$(realpath "${1:?Supply the backup archive}")
+image=${2:?Supply the source PostgreSQL image digest}
+expected=${3:?Supply the source cluster identifier}
+sha256sum --check "$archive.sha256"
+id=$(cat /proc/sys/kernel/random/uuid)
+volume="hackathon-restore-$id"
+container="hackathon-restore-$id"
+docker volume create "$volume" >/dev/null
+cleanup() {
+  docker rm -f "$container" >/dev/null 2>&1 || true
+  docker volume rm "$volume" >/dev/null
+}
+trap cleanup EXIT
+gzip -dc "$archive" | docker run --rm -i --network none \
+  -v "$volume:/data" "$image" sh -ec 'cd /data && tar -xf - && chown -R postgres:postgres /data && chmod 700 /data'
+docker run -d --name "$container" --network none \
+  -v "$volume:/var/lib/postgresql/data" "$image" >/dev/null
+for attempt in $(seq 1 60); do
+  if docker exec "$container" pg_isready -q -U postgres; then break; fi
+  sleep 1
+done
+actual=$(docker exec -u postgres "$container" psql -XAt -d postgres \
+  -c 'select system_identifier from pg_control_system()')
+test "$actual" = "$expected"
+docker exec -u postgres "$container" psql -XAt -d postgres \
+  -c 'select datname from pg_database order by datname'
+printf 'Restored cluster %s\n' "$actual"

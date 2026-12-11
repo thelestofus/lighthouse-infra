@@ -1,0 +1,13 @@
+groups:
+  - name: infrastructure
+    rules:
+      - alert: EndpointUnavailable
+        expr: probe_success == 0
+        for: 1m
+        annotations:
+          summary: "{{ $labels.instance }} did not respond for one minute"
+      - alert: MetricsUnavailable
+        expr: up == 0
+        for: 2m
+        annotations:
+          summary: "Prometheus cannot scrape {{ $labels.job }} on {{ $labels.instance }}"

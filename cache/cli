@@ -1,0 +1,15 @@
+#!/bin/bash
+set -euo pipefail
+node=$(hostname -s)
+node=${node##*-}
+case "${1:?Use redis or sentinel}" in
+  redis) account=admin; secret=admin; port=6379 ;;
+  sentinel) account=default; secret=discovery; port=26379 ;;
+  *) exit 2 ;;
+esac
+service=$1
+shift
+export REDISCLI_AUTH
+REDISCLI_AUTH=$(cat "/etc/hackathon-redundancy/$node/redis/$secret")
+exec docker exec -e REDISCLI_AUTH "hackathon-cache-$service-1" redis-cli --no-auth-warning \
+  --tls --cacert /tls/ca.crt --user "$account" -h 127.0.0.1 -p "$port" "$@"

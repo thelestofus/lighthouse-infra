@@ -1,0 +1,20 @@
+#!/bin/bash
+set -euo pipefail
+first=${1:?Supply vm01 SHA256 certificate fingerprint}
+second=${2:?Supply vm03 SHA256 certificate fingerprint}
+directory=/etc/hackathon-platform
+install -d -m 700 "$directory"
+work=$(mktemp -d "$directory/.certificates-XXXXXXXX")
+trap 'rm -rf "$work"' EXIT
+collect() {
+  local ip=$1 expected=$2
+  timeout 8 openssl s_client -connect "$ip:443" </dev/null 2>/dev/null | openssl x509 -out "$work/$ip.pem"
+  local actual
+  actual=$(openssl x509 -in "$work/$ip.pem" -noout -fingerprint -sha256)
+  [[ "${actual#*=}" = "$expected" ]]
+}
+collect 10.208.1.11 "$first"
+collect 10.208.1.40 "$second"
+cat "$work/10.208.1.11.pem" "$work/10.208.1.40.pem" > "$work/chain"
+chmod 644 "$work/chain"
+mv "$work/chain" "$directory/edge-certificates.pem"

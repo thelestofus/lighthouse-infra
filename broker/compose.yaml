@@ -1,0 +1,32 @@
+name: hackathon-broker
+
+services:
+  rabbitmq:
+    image: rabbitmq:4.4.1-alpine@sha256:c92b338bd0ca80a8a8af2544fbeeeea09cf250bfc7c572b1d4e50b71c5b2c285
+    hostname: ${BROKER_HOST:?Set broker hostname}
+    restart: unless-stopped
+    mem_limit: 2g
+    environment:
+      RABBITMQ_SERVER_ADDITIONAL_ERL_ARGS: -proto_dist inet_tls -ssl_dist_optfile /cluster/distribution.config
+      RABBITMQ_CTL_ERL_ARGS: -proto_dist inet_tls -ssl_dist_optfile /cluster/distribution.config
+    extra_hosts:
+      - "rabbitmq=10.208.1.35"
+      - "${OTHER_BROKER}=${OTHER_IP}"
+    ports:
+      - "${BROKER_IP}:5671:5671"
+      - "${BROKER_IP}:4369:4369"
+      - "${BROKER_IP}:25672:25672"
+    volumes:
+      - broker_data:/var/lib/rabbitmq
+      - /etc/hackathon-broker:/cluster:ro
+      - /etc/hackathon-broker:/etc/rabbitmq/tls:ro
+      - ../platform/rabbitmq.conf:/etc/rabbitmq/conf.d/20-hackathon.conf:ro
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 20s
+      timeout: 10s
+      retries: 5
+
+volumes:
+  broker_data:
+    name: hackathon-rabbitmq-peer

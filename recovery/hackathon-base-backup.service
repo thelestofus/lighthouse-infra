@@ -1,0 +1,9 @@
+[Unit]
+Description=Capture and verify the PostgreSQL base backup
+After=docker.service
+Requires=docker.service
+
+[Service]
+Type=oneshot
+ExecStart=/opt/hackathon-recovery/base-backup
+UMask=0077

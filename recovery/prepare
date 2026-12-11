@@ -1,0 +1,18 @@
+#!/bin/bash
+set -euo pipefail
+test "$(hostname -s)" = hack26-g6-vm04
+cd "$(dirname "$0")"
+install -d -m 700 -o 999 -g 999 /etc/hackathon-recovery /var/lib/hackathon-backups
+install -d -m 700 /var/lib/hackathon-backups/base
+install -d -m 700 -o 999 -g 999 /var/lib/hackathon-backups/wal
+test -s /etc/hackathon-recovery/server.crt
+test -s /etc/hackathon-recovery/pgpass
+chown 999:999 /etc/hackathon-recovery/{pgpass,server.crt}
+chmod 600 /etc/hackathon-recovery/{pgpass,server.crt}
+install -d -m 755 /opt/hackathon-recovery
+install -m 644 compose.yaml /opt/hackathon-recovery/
+install -m 755 base-backup test-pitr /opt/hackathon-recovery/
+install -m 644 hackathon-base-backup.service hackathon-base-backup.timer /etc/systemd/system/
+docker compose -f /opt/hackathon-recovery/compose.yaml up -d wal
+systemctl daemon-reload
+systemctl enable --now hackathon-base-backup.timer

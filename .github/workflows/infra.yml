@@ -1,0 +1,35 @@
+name: Validate infrastructure
+
+on: [push, pull_request]
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          cd platform
+          ./tf fmt -check
+          ./tf init -backend=false -lockfile=readonly
+          ./tf validate
+      - run: |
+          cd garage
+          ./tf fmt -check
+          ./tf init -backend=false -lockfile=readonly
+          ./tf validate
+      - run: python3 tests/check-gateway-limit.py
+      - run: docker compose -f gateway/compose.yaml config -q && sh -n gateway/start
+      - run: docker compose -f platform/compose.yaml config -q
+      - run: EDGE_IP=10.208.1.11 docker compose -f edge/compose.yaml config -q
+      - run: docker compose -f postgres/compose.yaml config -q
+      - run: docker compose -f recovery/compose.yaml config -q
+      - run: docker compose -f reader/compose.yaml config -q
+      - run: docker compose -f cache/compose.yaml --profile data config -q
+      - run: BROKER_HOST=mq01 BROKER_IP=10.208.1.11 OTHER_BROKER=mq03 OTHER_IP=10.208.1.40 docker compose -f broker/compose.yaml config -q
+      - run: |
+          for script in reader/start cache/start cache/cli broker/start broker/queue-default redundancy/* tests/run-quorum backup/* postgres/prepare-backup platform/trust-edges recovery/base-backup recovery/prepare recovery/import-credentials recovery/test-pitr; do
+            bash -n "$script"
+          done

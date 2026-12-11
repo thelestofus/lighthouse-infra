@@ -1,0 +1,43 @@
+#!/bin/bash
+set -euo pipefail
+test "$(hostname -s)" = hack26-g6-vs01
+container=hackathon-postgres-postgres-1
+work=/etc/hackathon-postgres-backup
+install -d -m 700 "$work"
+umask 077
+if [[ ! -e "$work/server.key" && ! -e "$work/server.crt" ]]; then
+  openssl req -x509 -newkey rsa:3072 -sha256 -nodes -days 365 \
+    -subj '/CN=hack26-g6-vs01' -addext 'subjectAltName=IP:10.208.1.5,DNS:hack26-g6-vs01' \
+    -keyout "$work/server.key" -out "$work/server.crt"
+fi
+test -s "$work/server.key" && test -s "$work/server.crt"
+if [[ ! -e "$work/replication-password" ]]; then
+  openssl rand -hex 32 > "$work/replication-password"
+fi
+docker cp "$work/server.key" "$container:/var/lib/postgresql/data/hackathon-server.key"
+docker cp "$work/server.crt" "$container:/var/lib/postgresql/data/hackathon-server.crt"
+docker exec -u root "$container" sh -ec '
+  cd "$PGDATA"
+  chown postgres:postgres hackathon-server.key hackathon-server.crt
+  chmod 600 hackathon-server.key
+  chmod 644 hackathon-server.crt
+'
+sql() {
+  docker exec -i -u postgres "$container" psql -X -v ON_ERROR_STOP=1 -d postgres "$@"
+}
+role=$(sql -Atc "select rolname from pg_roles where rolname = 'hackathon_backup'")
+if [[ -z "$role" ]]; then
+  sql -c 'CREATE ROLE hackathon_backup LOGIN REPLICATION'
+fi
+{ cat "$work/replication-password"; cat "$work/replication-password"; } | sql -c '\password hackathon_backup'
+sql -c "ALTER SYSTEM SET ssl_cert_file = 'hackathon-server.crt'" \
+    -c "ALTER SYSTEM SET ssl_key_file = 'hackathon-server.key'" \
+    -c "ALTER SYSTEM SET ssl = on"
+docker exec -u postgres "$container" sh -ec '
+  cd "$PGDATA"
+  rule="hostssl replication hackathon_backup 10.208.1.35/32 scram-sha-256"
+  grep -Fqx "$rule" pg_hba.conf || printf "\n%s\n" "$rule" >> pg_hba.conf
+'
+sql -c 'SELECT pg_reload_conf()'
+sql -c "ALTER SYSTEM SET max_slot_wal_keep_size = '4GB'" -c 'SELECT pg_reload_conf()'
+sql -c "SELECT pg_create_physical_replication_slot('hackathon_wal_archive', true) WHERE NOT EXISTS (SELECT FROM pg_replication_slots WHERE slot_name = 'hackathon_wal_archive')"

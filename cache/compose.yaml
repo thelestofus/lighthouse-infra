@@ -1,0 +1,25 @@
+name: hackathon-cache
+
+x-runtime: &runtime
+  image: redis:8.8.6-alpine@sha256:f2a81bb5cd94f961ba0975cad64f47f2c0bf4efc2b360ce77b5422092b728a73
+  network_mode: host
+  restart: unless-stopped
+
+services:
+  redis:
+    <<: *runtime
+    profiles: ["data"]
+    mem_limit: 768m
+    command: ["redis-server", "/config/redis.conf"]
+    volumes:
+      - /etc/hackathon-cache/redis:/config
+      - /etc/hackathon-cache/tls:/tls:ro
+      - /var/lib/hackathon-cache:/data
+
+  sentinel:
+    <<: *runtime
+    mem_limit: 128m
+    command: ["redis-server", "/config/sentinel.conf", "--sentinel"]
+    volumes:
+      - /etc/hackathon-cache/sentinel:/config
+      - /etc/hackathon-cache/tls:/tls:ro

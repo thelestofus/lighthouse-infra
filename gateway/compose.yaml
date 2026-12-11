@@ -1,0 +1,21 @@
+name: hackathon-gateway
+
+services:
+  haproxy:
+    image: haproxy:3.2.28-alpine@sha256:eafff59d618230cbbfac285637a1d4e8320b44f36d5fafde41926e86b2bb126e
+    user: "65534:65534"
+    read_only: true
+    restart: unless-stopped
+    mem_limit: 128m
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    ports:
+      - "10.208.1.35:443:8443"
+    volumes:
+      - ./haproxy.cfg:/usr/local/etc/haproxy/haproxy.cfg:ro
+      - /etc/hackathon-gateway:/tls:ro
+      - /etc/hackathon-platform/edge-certificates.pem:/trust/edges.pem:ro
+    logging:
+      options:
+        max-size: 10m
+        max-file: "3"

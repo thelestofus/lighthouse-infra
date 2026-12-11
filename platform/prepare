@@ -1,0 +1,25 @@
+#!/bin/sh
+set -eu
+cd "$(dirname "$0")"
+install -d -m 700 /etc/hackathon-platform
+password=/etc/hackathon-platform/grafana-password
+if [ ! -e "$password" ]; then
+  umask 077
+  temporary=$(mktemp /etc/hackathon-platform/.grafana-XXXXXXXX)
+  trap 'rm -f "$temporary"' EXIT
+  openssl rand -hex 32 > "$temporary"
+  chown 472 "$temporary"
+  ln "$temporary" "$password"
+fi
+tls=/etc/hackathon-platform/rabbitmq-tls
+install -d -m 750 -g 101 "$tls"
+if [ ! -e "$tls/server.key" ] && [ ! -e "$tls/server.crt" ]; then
+  openssl req -x509 -newkey rsa:3072 -sha256 -nodes -days 365 \
+    -subj '/CN=hack26-g6-vm04' -addext 'subjectAltName=IP:10.208.1.35,DNS:hack26-g6-vm04' \
+    -keyout "$tls/server.key" -out "$tls/server.crt"
+fi
+chgrp 101 "$tls/server.key" "$tls/server.crt"
+chmod 640 "$tls/server.key" "$tls/server.crt"
+test -s /etc/hackathon-platform/edge-certificates.pem
+chmod 644 blackbox.yml alerts.yml rabbitmq.conf prometheus.yml rabbitmq-plugins loki.yaml grafana/datasources.yaml
+docker compose config -q

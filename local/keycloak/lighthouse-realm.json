@@ -1,0 +1,159 @@
+{
+  "realm": "lighthouse",
+  "displayName": "Lighthouse",
+  "enabled": true,
+  "sslRequired": "external",
+  "registrationAllowed": false,
+  "resetPasswordAllowed": false,
+  "rememberMe": false,
+  "verifyEmail": false,
+  "loginWithEmailAllowed": false,
+  "duplicateEmailsAllowed": true,
+  "editUsernameAllowed": false,
+  "bruteForceProtected": true,
+  "permanentLockout": false,
+  "failureFactor": 5,
+  "waitIncrementSeconds": 60,
+  "maxFailureWaitSeconds": 900,
+  "maxDeltaTimeSeconds": 600,
+  "quickLoginCheckMilliSeconds": 1000,
+  "minimumQuickLoginWaitSeconds": 60,
+  "accessTokenLifespan": 300,
+  "ssoSessionIdleTimeout": 1800,
+  "ssoSessionMaxLifespan": 36000,
+  "roles": {
+    "realm": [
+      {
+        "name": "employee",
+        "description": "Own learning and compliance records"
+      },
+      {
+        "name": "manager",
+        "description": "Direct reports only"
+      },
+      {
+        "name": "training",
+        "description": "Organization training and compliance administration"
+      },
+      {
+        "name": "finance",
+        "description": "Financial stage of applicable paid requests"
+      }
+    ]
+  },
+  "clients": [
+    {
+      "clientId": "lighthouse-frontend",
+      "name": "Lighthouse web",
+      "enabled": true,
+      "protocol": "openid-connect",
+      "publicClient": true,
+      "standardFlowEnabled": true,
+      "implicitFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "serviceAccountsEnabled": false,
+      "frontchannelLogout": true,
+      "redirectUris": [
+        "http://localhost:5273/*",
+        "http://127.0.0.1:5273/*",
+        "https://localhost:8443/*"
+      ],
+      "webOrigins": [
+        "http://localhost:5273",
+        "http://127.0.0.1:5273",
+        "https://localhost:8443"
+      ],
+      "attributes": {
+        "pkce.code.challenge.method": "S256",
+        "post.logout.redirect.uris": "http://localhost:5273/sign-in##http://127.0.0.1:5273/sign-in##https://localhost:8443/sign-in"
+      },
+      "protocolMappers": [
+        {
+          "name": "lighthouse-api-audience",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "config": {
+            "included.custom.audience": "lighthouse-api",
+            "access.token.claim": "true",
+            "id.token.claim": "false",
+            "introspection.token.claim": "true"
+          }
+        }
+      ]
+    }
+  ],
+  "users": [
+    {
+      "username": "adriana.esteves",
+      "enabled": true,
+      "firstName": "Adriana",
+      "lastName": "Esteves",
+      "email": "adriana.esteves.00279@example.invalid",
+      "emailVerified": true,
+      "realmRoles": [
+        "employee"
+      ],
+      "credentials": [
+        {
+          "type": "password",
+          "value": "${LIGHTHOUSE_PASSWORD_EMPLOYEE}",
+          "temporary": false
+        }
+      ]
+    },
+    {
+      "username": "adriana.ramos",
+      "enabled": true,
+      "firstName": "Adriana",
+      "lastName": "Ramos",
+      "email": "adriana.ramos.01875@example.invalid",
+      "emailVerified": true,
+      "realmRoles": [
+        "manager"
+      ],
+      "credentials": [
+        {
+          "type": "password",
+          "value": "${LIGHTHOUSE_PASSWORD_MANAGER}",
+          "temporary": false
+        }
+      ]
+    },
+    {
+      "username": "pedro.almeida.training",
+      "enabled": true,
+      "firstName": "Pedro",
+      "lastName": "Almeida Luar",
+      "email": "pedro.almeida.luar.00030@example.invalid",
+      "emailVerified": true,
+      "realmRoles": [
+        "training"
+      ],
+      "credentials": [
+        {
+          "type": "password",
+          "value": "${LIGHTHOUSE_PASSWORD_TRAINING}",
+          "temporary": false
+        }
+      ]
+    },
+    {
+      "username": "pedro.almeida.finance",
+      "enabled": true,
+      "firstName": "Pedro",
+      "lastName": "Almeida Luar",
+      "email": "pedro.almeida.luar.00030@example.invalid",
+      "emailVerified": true,
+      "realmRoles": [
+        "finance"
+      ],
+      "credentials": [
+        {
+          "type": "password",
+          "value": "${LIGHTHOUSE_PASSWORD_FINANCE}",
+          "temporary": false
+        }
+      ]
+    }
+  ]
+}

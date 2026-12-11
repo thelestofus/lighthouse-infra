@@ -6,5 +6,6 @@
 *.tfvars.json
 .env
 .env.*
+!local/.env.example
 crash.log
 crash.*.log

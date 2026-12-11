@@ -1,0 +1,28 @@
+name: hackathon-recovery
+
+x-postgres-client: &postgres-client
+  image: postgres:17@sha256:97fb53376be3e4fb1a8a61421daa69dcc3bf2fa39bda3259f5245f9a455af1a9
+  user: "0:0"
+  network_mode: host
+  environment:
+    PGHOST: 10.208.1.5
+    PGUSER: hackathon_backup
+    PGSSLMODE: verify-full
+    PGSSLROOTCERT: /credentials/server.crt
+    PGPASSFILE: /credentials/pgpass
+  volumes:
+    - /etc/hackathon-recovery:/credentials:ro
+    - /var/lib/hackathon-backups:/backups
+  mem_limit: 512m
+
+services:
+  wal:
+    <<: *postgres-client
+    user: "999:999"
+    restart: unless-stopped
+    command: ["pg_receivewal", "--directory=/backups/wal", "--slot=hackathon_wal_archive", "--synchronous", "--no-password"]
+
+  base:
+    <<: *postgres-client
+    profiles: ["backup"]
+    entrypoint: ["pg_basebackup"]

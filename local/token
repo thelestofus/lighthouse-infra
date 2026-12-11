@@ -1,0 +1,18 @@
+#!/usr/bin/env bash
+set -euo pipefail
+here="$(cd "$(dirname "$0")" && pwd)"
+set -a
+. "$here/.env"
+set +a
+case "${1:?usage: token USERNAME}" in
+  adriana.esteves) password="$LIGHTHOUSE_PASSWORD_EMPLOYEE" ;;
+  adriana.ramos) password="$LIGHTHOUSE_PASSWORD_MANAGER" ;;
+  pedro.almeida.training) password="$LIGHTHOUSE_PASSWORD_TRAINING" ;;
+  pedro.almeida.finance) password="$LIGHTHOUSE_PASSWORD_FINANCE" ;;
+  *) password_var="LIGHTHOUSE_PASSWORD_$(printf '%s' "$1" | tr '[:lower:].-' '[:upper:]__')"; password="${!password_var:?no password for $1}" ;;
+esac
+curl -sf -X POST "http://localhost:${LIGHTHOUSE_KEYCLOAK_PORT:-8180}/realms/lighthouse/protocol/openid-connect/token" \
+  --data-urlencode grant_type=password \
+  --data-urlencode client_id=lighthouse-local-cli \
+  --data-urlencode "username=$1" \
+  --data-urlencode "password=$password" | python3 -I -c 'import json,sys; print(json.load(sys.stdin)["access_token"])'

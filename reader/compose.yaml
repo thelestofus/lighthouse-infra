@@ -1,0 +1,26 @@
+name: hackathon-reader
+
+services:
+  reader:
+    image: postgres:17@sha256:97fb53376be3e4fb1a8a61421daa69dcc3bf2fa39bda3259f5245f9a455af1a9
+    restart: unless-stopped
+    mem_limit: 2g
+    ports:
+      - "10.208.1.35:5432:5432"
+    volumes:
+      - /var/lib/hackathon-reader/data:/var/lib/postgresql/data
+      - /etc/hackathon-recovery:/credentials:ro
+      - /etc/hackathon-reader:/reader:ro
+    command:
+      - postgres
+      - -c
+      - ssl_cert_file=/reader/server.crt
+      - -c
+      - ssl_key_file=/reader/server.key
+      - -c
+      - hba_file=/reader/pg_hba.conf
+    healthcheck:
+      test: ["CMD-SHELL", "psql -U postgres -Atqc 'select pg_is_in_recovery()' | grep -qx t"]
+      interval: 15s
+      timeout: 5s
+      retries: 5

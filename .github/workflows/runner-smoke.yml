@@ -1,0 +1,17 @@
+name: Verify Azure runner
+
+on:
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  verify:
+    runs-on: [self-hosted, linux, x64, hackathon-vm02]
+    timeout-minutes: 2
+    steps:
+      - name: Verify host and service account
+        run: |
+          test "$(hostname -s)" = hack26-g6-vm02
+          test "$(id -un)" = github-runner
+          printf 'Runner verified on %s as %s\n' "$(hostname -s)" "$(id -un)"

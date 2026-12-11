@@ -1,0 +1,21 @@
+#!/bin/sh
+set -eu
+cd "$(dirname "$0")"
+case "$(hostname -s)" in
+  hack26-g6-vm01) EDGE_IP=10.208.1.11 ;;
+  hack26-g6-vm03) EDGE_IP=10.208.1.40 ;;
+  *) echo "Unexpected edge host" >&2; exit 1 ;;
+esac
+export EDGE_IP
+tls=/etc/hackathon-edge/tls
+install -d -m 700 "$tls"
+if [ ! -e "$tls/private.key" ] && [ ! -e "$tls/certificate.pem" ]; then
+  openssl req -x509 -newkey rsa:3072 -sha256 -nodes -days 90 \
+    -subj "/CN=$(hostname -s)" -addext "subjectAltName=IP:$EDGE_IP,DNS:$(hostname -s)" \
+    -keyout "$tls/private.key" -out "$tls/certificate.pem"
+fi
+chmod 600 "$tls/private.key"
+chmod 644 nginx.conf
+docker compose config -q
+docker compose up -d --wait --wait-timeout 90
+curl --fail --cacert "$tls/certificate.pem" "https://$EDGE_IP/healthz"

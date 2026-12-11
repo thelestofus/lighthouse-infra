@@ -1,0 +1,48 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+here="$(cd "$(dirname "$0")" && pwd)"
+compose=(docker compose -f "$here/compose.yaml" --env-file "$here/.env")
+
+set -a
+. "$here/.env"
+set +a
+
+"${compose[@]}" up -d --wait postgres rabbitmq redis
+
+"${compose[@]}" exec -T \
+  -e LIGHTHOUSE_COMPLIANCE_DB_PASSWORD \
+  -e LIGHTHOUSE_LEARNING_DB_PASSWORD \
+  postgres psql -q -U farol -d farol_baseline < "$here/postgres/bootstrap.sql"
+
+"${compose[@]}" up -d --build --wait keycloak
+
+kcadm=("${compose[@]}" exec -T keycloak /opt/keycloak/bin/kcadm.sh)
+"${kcadm[@]}" config credentials --server http://localhost:8080 --realm master \
+  --user lighthouse-admin --password "$LIGHTHOUSE_KEYCLOAK_ADMIN_PASSWORD" >/dev/null
+
+if [ -z "$("${kcadm[@]}" get clients -r lighthouse -q clientId=lighthouse-local-cli --fields id --format csv --noquotes)" ]; then
+  "${kcadm[@]}" create clients -r lighthouse -f - >/dev/null <<'JSON'
+{
+  "clientId": "lighthouse-local-cli",
+  "enabled": true,
+  "publicClient": true,
+  "standardFlowEnabled": false,
+  "directAccessGrantsEnabled": true,
+  "protocolMappers": [
+    {
+      "name": "lighthouse-api-audience",
+      "protocol": "openid-connect",
+      "protocolMapper": "oidc-audience-mapper",
+      "config": {
+        "included.custom.audience": "lighthouse-api",
+        "access.token.claim": "true",
+        "id.token.claim": "false"
+      }
+    }
+  ]
+}
+JSON
+fi
+
+"${compose[@]}" ps --format '{{.Service}} {{.Status}}'

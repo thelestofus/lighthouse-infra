@@ -1,0 +1,39 @@
+#!/bin/bash
+set -euo pipefail
+cd "$(dirname "$0")"
+case "$(hostname -s)" in
+  hack26-g6-vm04) node=vm04 ;;
+  hack26-g6-vm01) node=vm01; BROKER_HOST=mq01; BROKER_IP=10.208.1.11; OTHER_BROKER=mq03; OTHER_IP=10.208.1.40 ;;
+  hack26-g6-vm03) node=vm03; BROKER_HOST=mq03; BROKER_IP=10.208.1.40; OTHER_BROKER=mq01; OTHER_IP=10.208.1.11 ;;
+  *) exit 1 ;;
+esac
+image=rabbitmq:4.4.1-alpine@sha256:c92b338bd0ca80a8a8af2544fbeeeea09cf250bfc7c572b1d4e50b71c5b2c285
+uid=$(docker run --rm "$image" id -u rabbitmq)
+root=/etc/hackathon-broker
+source=/etc/hackathon-redundancy/$node/rabbit
+install -d -m 700 -o "$uid" "$root"
+for file in ca.crt server.crt server.key; do install -m 400 -o "$uid" "$source/$file" "$root/$file"; done
+install -m 444 distribution.config "$root/"
+if [[ "$node" = vm04 ]]; then
+  cd ../platform
+  docker compose up -d --wait --wait-timeout 120 rabbitmq
+  exit
+fi
+printf 'BROKER_HOST=%s\nBROKER_IP=%s\nOTHER_BROKER=%s\nOTHER_IP=%s\n' "$BROKER_HOST" "$BROKER_IP" "$OTHER_BROKER" "$OTHER_IP" > .env
+chmod 644 ../platform/rabbitmq.conf
+docker volume create hackathon-rabbitmq-peer >/dev/null
+docker run --rm -v hackathon-rabbitmq-peer:/data -v "$source/cookie:/source:ro" "$image" \
+  sh -ec 'if test -e /data/.erlang.cookie; then cmp /source /data/.erlang.cookie; else cp /source /data/.erlang.cookie; chown rabbitmq:rabbitmq /data/.erlang.cookie; chmod 400 /data/.erlang.cookie; fi'
+docker compose up -d --wait --wait-timeout 120
+ctl() {
+  docker compose exec -T -u rabbitmq rabbitmq rabbitmqctl "$@"
+}
+status=$(ctl -q cluster_status --formatter json)
+if jq -e '[.. | strings] | index("rabbit@rabbitmq") != null' <<< "$status" >/dev/null; then
+  exit 0
+fi
+if [[ -n "$(ctl -q list_queues --no-table-headers name)" ]]; then
+  echo "Peer already contains queues. Review membership before joining." >&2
+  exit 1
+fi
+ctl join_cluster rabbit@rabbitmq

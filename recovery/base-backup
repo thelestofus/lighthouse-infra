@@ -1,0 +1,15 @@
+#!/bin/bash
+set -euo pipefail
+umask 077
+cd "$(dirname "$0")"
+exec 9>/run/lock/hackathon-base-backup
+flock -n 9
+root=/var/lib/hackathon-backups
+temporary=$(mktemp -d "$root/base/.partial-XXXXXXXX")
+trap 'rm -rf "$temporary"' EXIT
+relative="/backups/base/$(basename "$temporary")"
+docker compose run --rm -T base --pgdata="$relative" --format=plain --wal-method=stream --no-password
+docker compose run --rm -T --entrypoint pg_verifybackup base "$relative"
+mv "$temporary" "$root/base/$(date -u +%Y%m%dT%H%M%SZ)"
+find "$root/base" -mindepth 1 -maxdepth 1 -name '20*T*Z' -type d -mtime +7 -exec rm -rf -- {} +
+find "$root/wal" -maxdepth 1 -type f -regextype posix-extended -regex '.*/[0-9A-F]{24}' -mtime +9 -delete
