@@ -1,6 +1,6 @@
 {
   "uid": "lighthouse-infra",
-  "title": "Lighthouse Infrastructure",
+  "title": "Infraestrutura Lighthouse",
   "tags": [
     "lighthouse",
     "infrastructure"
@@ -15,15 +15,15 @@
   },
   "panels": [
     {
-      "id": 1,
-      "type": "stat",
-      "title": "Private endpoints passing",
-      "description": "Passing probes divided by all configured private probe targets.",
+      "id": 6,
+      "type": "table",
+      "title": "O que precisa de atenção agora",
+      "description": "O horário indica quando o Prometheus começou a observar a falha. O alerta aparece após o período de confirmação.",
       "gridPos": {
         "x": 0,
         "y": 0,
-        "w": 6,
-        "h": 4
+        "w": 15,
+        "h": 6
       },
       "datasource": {
         "type": "prometheus",
@@ -31,40 +31,335 @@
       },
       "targets": [
         {
+          "refId": "A",
+          "expr": "(1000 * (ALERTS_FOR_STATE and ignoring(alertstate) ALERTS{alertstate=\"firing\"})) or on() label_replace((0 * max(up{job=\"prometheus\"} == 1)) / 0, \"alertname\", \"Tudo em ordem\", \"\", \"\")",
+          "legendFormat": "",
+          "format": "table",
+          "instant": true,
+          "range": false,
           "datasource": {
             "type": "prometheus",
             "uid": "prometheus"
-          },
-          "refId": "A",
-          "expr": "(sum(probe_success{job=\"private_endpoints\"}) or (0 * count(up{job=\"private_endpoints\"}))) / count(up{job=\"private_endpoints\"})",
-          "legendFormat": "Private endpoints passing",
-          "instant": true,
-          "range": false,
-          "format": "time_series"
+          }
         }
       ],
       "fieldConfig": {
         "defaults": {
-          "unit": "percentunit",
-          "decimals": 0,
-          "thresholds": {
-            "mode": "absolute",
-            "steps": [
+          "custom": {
+            "align": "left"
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Serviço e máquina"
+            },
+            "properties": [
               {
-                "color": "red",
-                "value": null
-              },
-              {
-                "color": "green",
-                "value": 1
+                "id": "mappings",
+                "value": [
+                  {
+                    "type": "value",
+                    "options": {
+                      "https://10.208.1.11/healthz": {
+                        "text": "Entrada HTTPS · vm01"
+                      },
+                      "https://10.208.1.40/healthz": {
+                        "text": "Entrada HTTPS · vm03"
+                      },
+                      "10.208.1.35:443": {
+                        "text": "Gateway HTTPS · vm04"
+                      },
+                      "10.208.1.24:22": {
+                        "text": "Acesso SSH · vm02"
+                      },
+                      "10.208.1.5:5432": {
+                        "text": "PostgreSQL · escrita · vs01"
+                      },
+                      "10.208.1.35:5432": {
+                        "text": "PostgreSQL · leitura · vm04"
+                      },
+                      "10.208.1.11:5671": {
+                        "text": "RabbitMQ · vm01"
+                      },
+                      "10.208.1.35:5671": {
+                        "text": "RabbitMQ · vm04"
+                      },
+                      "10.208.1.40:5671": {
+                        "text": "RabbitMQ · vm03"
+                      },
+                      "10.208.1.5:6379": {
+                        "text": "Redis · vs01"
+                      },
+                      "10.208.1.35:6379": {
+                        "text": "Redis · vm04"
+                      },
+                      "10.208.1.5:26379": {
+                        "text": "Redis Sentinel · vs01"
+                      },
+                      "10.208.1.11:26379": {
+                        "text": "Redis Sentinel · vm01"
+                      },
+                      "10.208.1.35:26379": {
+                        "text": "Redis Sentinel · vm04"
+                      },
+                      "grafana:3000": {
+                        "text": "Grafana · vm04"
+                      },
+                      "loki:3100": {
+                        "text": "Loki · vm04"
+                      },
+                      "prometheus:9090": {
+                        "text": "Prometheus · vm04"
+                      },
+                      "rabbitmq:15692": {
+                        "text": "RabbitMQ · vm04"
+                      }
+                    }
+                  }
+                ]
               }
             ]
           },
-          "color": {
-            "mode": "thresholds"
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Problema"
+            },
+            "properties": [
+              {
+                "id": "mappings",
+                "value": [
+                  {
+                    "type": "value",
+                    "options": {
+                      "EndpointUnavailable": {
+                        "text": "Sem resposta na rede"
+                      },
+                      "MetricsUnavailable": {
+                        "text": "Sem coleta de métricas"
+                      }
+                    }
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Desde (hora local)"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "time:DD/MM HH:mm"
+              },
+              {
+                "id": "mappings",
+                "value": [
+                  {
+                    "type": "special",
+                    "options": {
+                      "match": "nan",
+                      "result": {
+                        "text": "—"
+                      }
+                    }
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "showHeader": true,
+        "cellHeight": "sm",
+        "sortBy": [
+          {
+            "displayName": "Serviço e máquina",
+            "desc": false
+          }
+        ]
+      },
+      "transformations": [
+        {
+          "id": "filterFieldsByName",
+          "options": {
+            "include": {
+              "names": [
+                "instance",
+                "alertname",
+                "Value"
+              ]
+            }
           }
         },
-        "overrides": []
+        {
+          "id": "organize",
+          "options": {
+            "indexByName": {
+              "instance": 0,
+              "alertname": 1,
+              "Value": 2
+            },
+            "renameByName": {
+              "instance": "Serviço e máquina",
+              "alertname": "Problema",
+              "Value": "Desde (hora local)"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": 1,
+      "type": "stat",
+      "title": "Testes de rede agora",
+      "description": "Cada teste verifica uma porta ou uma entrada HTTPS. Sem leitura indica que o teste não produziu uma amostra válida.",
+      "gridPos": {
+        "x": 15,
+        "y": 0,
+        "w": 9,
+        "h": 6
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "count(((probe_success{job=\"private_endpoints\"} and on(instance,job) (up{job=\"private_endpoints\"} == 1)) or on(instance,job) (0 * up{job=\"private_endpoints\"} - 1)) == 1) or (0 * count(up{job=\"private_endpoints\"}))",
+          "legendFormat": "Respondendo",
+          "format": "time_series",
+          "instant": true,
+          "range": false,
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          }
+        },
+        {
+          "refId": "B",
+          "expr": "count(((probe_success{job=\"private_endpoints\"} and on(instance,job) (up{job=\"private_endpoints\"} == 1)) or on(instance,job) (0 * up{job=\"private_endpoints\"} - 1)) == 0) or (0 * count(up{job=\"private_endpoints\"}))",
+          "legendFormat": "Sem resposta",
+          "format": "time_series",
+          "instant": true,
+          "range": false,
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          }
+        },
+        {
+          "refId": "C",
+          "expr": "count(((probe_success{job=\"private_endpoints\"} and on(instance,job) (up{job=\"private_endpoints\"} == 1)) or on(instance,job) (0 * up{job=\"private_endpoints\"} - 1)) == -1) or (0 * count(up{job=\"private_endpoints\"}))",
+          "legendFormat": "Sem leitura",
+          "format": "time_series",
+          "instant": true,
+          "range": false,
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "decimals": 0,
+          "unit": "short"
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Respondendo"
+            },
+            "properties": [
+              {
+                "id": "thresholds",
+                "value": {
+                  "mode": "absolute",
+                  "steps": [
+                    {
+                      "color": "text",
+                      "value": null
+                    }
+                  ]
+                }
+              },
+              {
+                "id": "color",
+                "value": {
+                  "mode": "thresholds"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Sem resposta"
+            },
+            "properties": [
+              {
+                "id": "thresholds",
+                "value": {
+                  "mode": "absolute",
+                  "steps": [
+                    {
+                      "color": "text",
+                      "value": null
+                    },
+                    {
+                      "color": "red",
+                      "value": 1
+                    }
+                  ]
+                }
+              },
+              {
+                "id": "color",
+                "value": {
+                  "mode": "thresholds"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Sem leitura"
+            },
+            "properties": [
+              {
+                "id": "thresholds",
+                "value": {
+                  "mode": "absolute",
+                  "steps": [
+                    {
+                      "color": "text",
+                      "value": null
+                    },
+                    {
+                      "color": "orange",
+                      "value": 1
+                    }
+                  ]
+                }
+              },
+              {
+                "id": "color",
+                "value": {
+                  "mode": "thresholds"
+                }
+              }
+            ]
+          }
+        ]
       },
       "options": {
         "reduceOptions": {
@@ -73,21 +368,27 @@
           ],
           "values": false
         },
+        "textMode": "value_and_name",
         "colorMode": "value",
         "graphMode": "none",
-        "textMode": "value"
+        "orientation": "horizontal",
+        "justifyMode": "center",
+        "text": {
+          "valueSize": 38,
+          "titleSize": 14
+        }
       }
     },
     {
-      "id": 2,
-      "type": "stat",
-      "title": "Platform targets up",
-      "description": "Successful scrapes of Grafana, Loki, Prometheus and RabbitMQ.",
+      "id": 11,
+      "type": "table",
+      "title": "Rede privada por máquina",
+      "description": "Cada linha é um teste. Redis e Redis Sentinel são verificados separadamente. A entrada HTTPS verifica também a resposta da aplicação de saúde.",
       "gridPos": {
-        "x": 6,
-        "y": 0,
-        "w": 6,
-        "h": 4
+        "x": 0,
+        "y": 6,
+        "w": 14,
+        "h": 15
       },
       "datasource": {
         "type": "prometheus",
@@ -95,63 +396,206 @@
       },
       "targets": [
         {
+          "refId": "A",
+          "expr": "label_replace(((probe_success{job=\"private_endpoints\"} and on(instance,job) (up{job=\"private_endpoints\"} == 1)) or on(instance,job) (0 * up{job=\"private_endpoints\"} - 1)), \"machine\", \"$2\", \"instance\", \"(https://)?([0-9.]+)(:[0-9]+|/healthz)\")",
+          "legendFormat": "",
+          "format": "table",
+          "instant": true,
+          "range": false,
           "datasource": {
             "type": "prometheus",
             "uid": "prometheus"
-          },
-          "refId": "A",
-          "expr": "avg(up{job=~\"grafana|loki|prometheus|rabbitmq\"})",
-          "legendFormat": "Platform targets up",
-          "instant": true,
-          "range": false,
-          "format": "time_series"
+          }
         }
       ],
       "fieldConfig": {
         "defaults": {
-          "unit": "percentunit",
-          "decimals": 0,
-          "thresholds": {
-            "mode": "absolute",
-            "steps": [
+          "custom": {
+            "align": "left"
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Máquina"
+            },
+            "properties": [
               {
-                "color": "red",
-                "value": null
-              },
-              {
-                "color": "green",
-                "value": 1
+                "id": "mappings",
+                "value": [
+                  {
+                    "type": "value",
+                    "options": {
+                      "10.208.1.11": {
+                        "text": "vm01"
+                      },
+                      "10.208.1.24": {
+                        "text": "vm02"
+                      },
+                      "10.208.1.40": {
+                        "text": "vm03"
+                      },
+                      "10.208.1.35": {
+                        "text": "vm04"
+                      },
+                      "10.208.1.5": {
+                        "text": "vs01"
+                      }
+                    }
+                  }
+                ]
               }
             ]
           },
-          "color": {
-            "mode": "thresholds"
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Serviço"
+            },
+            "properties": [
+              {
+                "id": "mappings",
+                "value": [
+                  {
+                    "type": "value",
+                    "options": {
+                      "https://10.208.1.11/healthz": {
+                        "text": "Entrada HTTPS"
+                      },
+                      "https://10.208.1.40/healthz": {
+                        "text": "Entrada HTTPS"
+                      },
+                      "10.208.1.35:443": {
+                        "text": "Gateway HTTPS"
+                      },
+                      "10.208.1.24:22": {
+                        "text": "Acesso SSH"
+                      },
+                      "10.208.1.5:5432": {
+                        "text": "PostgreSQL · escrita"
+                      },
+                      "10.208.1.35:5432": {
+                        "text": "PostgreSQL · leitura"
+                      },
+                      "10.208.1.11:5671": {
+                        "text": "RabbitMQ"
+                      },
+                      "10.208.1.35:5671": {
+                        "text": "RabbitMQ"
+                      },
+                      "10.208.1.40:5671": {
+                        "text": "RabbitMQ"
+                      },
+                      "10.208.1.5:6379": {
+                        "text": "Redis"
+                      },
+                      "10.208.1.35:6379": {
+                        "text": "Redis"
+                      },
+                      "10.208.1.5:26379": {
+                        "text": "Redis Sentinel"
+                      },
+                      "10.208.1.11:26379": {
+                        "text": "Redis Sentinel"
+                      },
+                      "10.208.1.35:26379": {
+                        "text": "Redis Sentinel"
+                      }
+                    }
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Estado atual"
+            },
+            "properties": [
+              {
+                "id": "mappings",
+                "value": [
+                  {
+                    "type": "value",
+                    "options": {
+                      "1": {
+                        "text": "Respondendo",
+                        "color": "green"
+                      },
+                      "0": {
+                        "text": "Sem resposta",
+                        "color": "red"
+                      },
+                      "-1": {
+                        "text": "Sem leitura",
+                        "color": "orange"
+                      }
+                    }
+                  }
+                ]
+              },
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "type": "color-text"
+                }
+              }
+            ]
           }
-        },
-        "overrides": []
+        ]
       },
       "options": {
-        "reduceOptions": {
-          "calcs": [
-            "lastNotNull"
-          ],
-          "values": false
+        "showHeader": true,
+        "cellHeight": "sm",
+        "sortBy": [
+          {
+            "displayName": "Máquina",
+            "desc": false
+          }
+        ]
+      },
+      "transformations": [
+        {
+          "id": "filterFieldsByName",
+          "options": {
+            "include": {
+              "names": [
+                "machine",
+                "instance",
+                "Value"
+              ]
+            }
+          }
         },
-        "colorMode": "value",
-        "graphMode": "none",
-        "textMode": "value"
-      }
+        {
+          "id": "organize",
+          "options": {
+            "indexByName": {
+              "machine": 0,
+              "instance": 1,
+              "Value": 2
+            },
+            "renameByName": {
+              "machine": "Máquina",
+              "instance": "Serviço",
+              "Value": "Estado atual"
+            }
+          }
+        }
+      ]
     },
     {
-      "id": 3,
-      "type": "stat",
-      "title": "Firing alerts",
-      "description": "Alert instances currently firing in Prometheus.",
+      "id": 8,
+      "type": "table",
+      "title": "Coleta de métricas na vm04",
+      "description": "Mostra se o Prometheus consegue ler as métricas de cada componente.",
       "gridPos": {
-        "x": 12,
-        "y": 0,
-        "w": 6,
-        "h": 4
+        "x": 14,
+        "y": 6,
+        "w": 10,
+        "h": 7
       },
       "datasource": {
         "type": "prometheus",
@@ -159,62 +603,135 @@
       },
       "targets": [
         {
+          "refId": "A",
+          "expr": "up{job=~\"grafana|loki|prometheus|rabbitmq\"}",
+          "legendFormat": "",
+          "format": "table",
+          "instant": true,
+          "range": false,
           "datasource": {
             "type": "prometheus",
             "uid": "prometheus"
-          },
-          "refId": "A",
-          "expr": "count(ALERTS{alertstate=\"firing\"}) or (0 * max(up{job=\"prometheus\"} == 1))",
-          "legendFormat": "Firing alerts",
-          "instant": true,
-          "range": false,
-          "format": "time_series"
+          }
         }
       ],
       "fieldConfig": {
         "defaults": {
-          "unit": "short",
-          "decimals": 0,
-          "thresholds": {
-            "mode": "absolute",
-            "steps": [
+          "custom": {
+            "align": "left"
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Componente"
+            },
+            "properties": [
               {
-                "color": "green",
-                "value": null
-              },
-              {
-                "color": "red",
-                "value": 1
+                "id": "mappings",
+                "value": [
+                  {
+                    "type": "value",
+                    "options": {
+                      "grafana": {
+                        "text": "Grafana"
+                      },
+                      "loki": {
+                        "text": "Loki"
+                      },
+                      "prometheus": {
+                        "text": "Prometheus"
+                      },
+                      "rabbitmq": {
+                        "text": "RabbitMQ"
+                      }
+                    }
+                  }
+                ]
               }
             ]
           },
-          "color": {
-            "mode": "thresholds"
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Coleta"
+            },
+            "properties": [
+              {
+                "id": "mappings",
+                "value": [
+                  {
+                    "type": "value",
+                    "options": {
+                      "1": {
+                        "text": "Em dia",
+                        "color": "green"
+                      },
+                      "0": {
+                        "text": "Sem coleta",
+                        "color": "red"
+                      }
+                    }
+                  }
+                ]
+              },
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "type": "color-text"
+                }
+              }
+            ]
           }
-        },
-        "overrides": []
+        ]
       },
       "options": {
-        "reduceOptions": {
-          "calcs": [
-            "lastNotNull"
-          ],
-          "values": false
+        "showHeader": true,
+        "cellHeight": "sm",
+        "sortBy": [
+          {
+            "displayName": "Componente",
+            "desc": false
+          }
+        ]
+      },
+      "transformations": [
+        {
+          "id": "filterFieldsByName",
+          "options": {
+            "include": {
+              "names": [
+                "job",
+                "Value"
+              ]
+            }
+          }
         },
-        "colorMode": "value",
-        "graphMode": "none",
-        "textMode": "value"
-      }
+        {
+          "id": "organize",
+          "options": {
+            "indexByName": {
+              "job": 0,
+              "Value": 1
+            },
+            "renameByName": {
+              "job": "Componente",
+              "Value": "Coleta"
+            }
+          }
+        }
+      ]
     },
     {
       "id": 4,
       "type": "stat",
-      "title": "Earliest TLS expiry",
-      "description": "Days remaining on the earliest certificate returned by the HTTPS probes.",
+      "title": "Certificado HTTPS mais próximo de vencer",
+      "description": "Menor prazo restante entre os certificados das duas entradas HTTPS.",
       "gridPos": {
-        "x": 18,
-        "y": 0,
-        "w": 6,
+        "x": 14,
+        "y": 13,
+        "w": 10,
         "h": 4
       },
       "datasource": {
@@ -237,7 +754,7 @@
       ],
       "fieldConfig": {
         "defaults": {
-          "unit": "suffix: days",
+          "unit": "suffix: dias",
           "decimals": 0,
           "thresholds": {
             "mode": "absolute",
@@ -271,343 +788,453 @@
         },
         "colorMode": "value",
         "graphMode": "none",
-        "textMode": "value"
+        "textMode": "value",
+        "text": {
+          "valueSize": 32
+        }
       }
     },
     {
-      "id": 5,
-      "type": "state-timeline",
-      "title": "Private endpoint availability",
-      "description": "HTTPS health checks and TCP connections. Gaps indicate missing samples.",
+      "id": 12,
+      "type": "row",
+      "title": "Histórico e detalhes técnicos",
+      "collapsed": true,
       "gridPos": {
         "x": 0,
-        "y": 4,
-        "w": 16,
-        "h": 12
+        "y": 21,
+        "w": 24,
+        "h": 1
       },
-      "datasource": {
-        "type": "prometheus",
-        "uid": "prometheus"
-      },
-      "targets": [
+      "panels": [
         {
+          "id": 5,
+          "type": "state-timeline",
+          "title": "Histórico dos testes de rede",
+          "description": "Verde indica resposta, vermelho indica falha e laranja indica ausência de leitura.",
+          "gridPos": {
+            "x": 0,
+            "y": 22,
+            "w": 24,
+            "h": 10
+          },
           "datasource": {
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "refId": "A",
-          "expr": "probe_success{job=\"private_endpoints\"}",
-          "legendFormat": "{{instance}}",
-          "instant": false,
-          "range": true,
-          "format": "time_series"
-        }
-      ],
-      "fieldConfig": {
-        "defaults": {
-          "mappings": [
+          "targets": [
             {
-              "type": "value",
-              "options": {
-                "0": {
-                  "text": "Down",
-                  "color": "red"
-                },
-                "1": {
-                  "text": "Up",
-                  "color": "green"
-                }
-              }
+              "datasource": {
+                "type": "prometheus",
+                "uid": "prometheus"
+              },
+              "refId": "A",
+              "expr": "((probe_success{job=\"private_endpoints\"} and on(instance,job) (up{job=\"private_endpoints\"} == 1)) or on(instance,job) (0 * up{job=\"private_endpoints\"} - 1))",
+              "legendFormat": "{{instance}}",
+              "instant": false,
+              "range": true,
+              "format": "time_series"
             }
           ],
-          "thresholds": {
-            "mode": "absolute",
-            "steps": [
+          "fieldConfig": {
+            "defaults": {
+              "mappings": [
+                {
+                  "type": "value",
+                  "options": {
+                    "1": {
+                      "text": "Respondendo",
+                      "color": "green"
+                    },
+                    "0": {
+                      "text": "Sem resposta",
+                      "color": "red"
+                    },
+                    "-1": {
+                      "text": "Sem leitura",
+                      "color": "orange"
+                    }
+                  }
+                }
+              ],
+              "thresholds": {
+                "mode": "absolute",
+                "steps": [
+                  {
+                    "color": "red",
+                    "value": null
+                  },
+                  {
+                    "color": "green",
+                    "value": 1
+                  }
+                ]
+              },
+              "color": {
+                "mode": "thresholds"
+              }
+            },
+            "overrides": [
               {
-                "color": "red",
-                "value": null
+                "matcher": {
+                  "id": "byName",
+                  "options": "10.208.1.11:26379"
+                },
+                "properties": [
+                  {
+                    "id": "displayName",
+                    "value": "Redis Sentinel · vm01"
+                  }
+                ]
               },
               {
-                "color": "green",
-                "value": 1
+                "matcher": {
+                  "id": "byName",
+                  "options": "10.208.1.11:5671"
+                },
+                "properties": [
+                  {
+                    "id": "displayName",
+                    "value": "RabbitMQ · vm01"
+                  }
+                ]
+              },
+              {
+                "matcher": {
+                  "id": "byName",
+                  "options": "10.208.1.24:22"
+                },
+                "properties": [
+                  {
+                    "id": "displayName",
+                    "value": "Acesso SSH · vm02"
+                  }
+                ]
+              },
+              {
+                "matcher": {
+                  "id": "byName",
+                  "options": "10.208.1.35:26379"
+                },
+                "properties": [
+                  {
+                    "id": "displayName",
+                    "value": "Redis Sentinel · vm04"
+                  }
+                ]
+              },
+              {
+                "matcher": {
+                  "id": "byName",
+                  "options": "10.208.1.35:443"
+                },
+                "properties": [
+                  {
+                    "id": "displayName",
+                    "value": "Gateway HTTPS · vm04"
+                  }
+                ]
+              },
+              {
+                "matcher": {
+                  "id": "byName",
+                  "options": "10.208.1.35:5432"
+                },
+                "properties": [
+                  {
+                    "id": "displayName",
+                    "value": "PostgreSQL · leitura · vm04"
+                  }
+                ]
+              },
+              {
+                "matcher": {
+                  "id": "byName",
+                  "options": "10.208.1.35:5671"
+                },
+                "properties": [
+                  {
+                    "id": "displayName",
+                    "value": "RabbitMQ · vm04"
+                  }
+                ]
+              },
+              {
+                "matcher": {
+                  "id": "byName",
+                  "options": "10.208.1.35:6379"
+                },
+                "properties": [
+                  {
+                    "id": "displayName",
+                    "value": "Redis · vm04"
+                  }
+                ]
+              },
+              {
+                "matcher": {
+                  "id": "byName",
+                  "options": "10.208.1.40:5671"
+                },
+                "properties": [
+                  {
+                    "id": "displayName",
+                    "value": "RabbitMQ · vm03"
+                  }
+                ]
+              },
+              {
+                "matcher": {
+                  "id": "byName",
+                  "options": "10.208.1.5:26379"
+                },
+                "properties": [
+                  {
+                    "id": "displayName",
+                    "value": "Redis Sentinel · vs01"
+                  }
+                ]
+              },
+              {
+                "matcher": {
+                  "id": "byName",
+                  "options": "10.208.1.5:5432"
+                },
+                "properties": [
+                  {
+                    "id": "displayName",
+                    "value": "PostgreSQL · escrita · vs01"
+                  }
+                ]
+              },
+              {
+                "matcher": {
+                  "id": "byName",
+                  "options": "10.208.1.5:6379"
+                },
+                "properties": [
+                  {
+                    "id": "displayName",
+                    "value": "Redis · vs01"
+                  }
+                ]
+              },
+              {
+                "matcher": {
+                  "id": "byName",
+                  "options": "https://10.208.1.11/healthz"
+                },
+                "properties": [
+                  {
+                    "id": "displayName",
+                    "value": "Entrada HTTPS · vm01"
+                  }
+                ]
+              },
+              {
+                "matcher": {
+                  "id": "byName",
+                  "options": "https://10.208.1.40/healthz"
+                },
+                "properties": [
+                  {
+                    "id": "displayName",
+                    "value": "Entrada HTTPS · vm03"
+                  }
+                ]
               }
             ]
           },
-          "color": {
-            "mode": "thresholds"
-          }
-        },
-        "overrides": []
-      },
-      "options": {
-        "mergeValues": true,
-        "showValue": "never",
-        "legend": {
-          "showLegend": false
-        },
-        "tooltip": {
-          "mode": "single"
-        }
-      }
-    },
-    {
-      "id": 6,
-      "type": "table",
-      "title": "Firing alerts",
-      "description": "Currently firing rules and affected instances. An empty table means the query returned no alerts.",
-      "gridPos": {
-        "x": 16,
-        "y": 4,
-        "w": 8,
-        "h": 12
-      },
-      "datasource": {
-        "type": "prometheus",
-        "uid": "prometheus"
-      },
-      "targets": [
-        {
-          "datasource": {
-            "type": "prometheus",
-            "uid": "prometheus"
-          },
-          "refId": "A",
-          "expr": "ALERTS{alertstate=\"firing\"}",
-          "legendFormat": "",
-          "instant": true,
-          "range": false,
-          "format": "table"
-        }
-      ],
-      "fieldConfig": {
-        "defaults": {},
-        "overrides": []
-      },
-      "options": {
-        "showHeader": true
-      },
-      "transformations": [
-        {
-          "id": "filterFieldsByName",
           "options": {
-            "include": {
-              "names": [
-                "alertname",
-                "instance"
-              ]
+            "mergeValues": true,
+            "showValue": "never",
+            "legend": {
+              "showLegend": false
+            },
+            "tooltip": {
+              "mode": "single"
             }
           }
         },
         {
-          "id": "organize",
+          "id": 7,
+          "type": "timeseries",
+          "title": "Tempo de resposta das entradas HTTPS",
+          "description": "Tempo medido pelo verificador da rede privada.",
+          "gridPos": {
+            "x": 0,
+            "y": 32,
+            "w": 8,
+            "h": 7
+          },
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "targets": [
+            {
+              "datasource": {
+                "type": "prometheus",
+                "uid": "prometheus"
+              },
+              "refId": "A",
+              "expr": "probe_duration_seconds{job=\"private_endpoints\",module=\"https_ready\"}",
+              "legendFormat": "{{instance}}",
+              "instant": false,
+              "range": true,
+              "format": "time_series"
+            }
+          ],
+          "fieldConfig": {
+            "defaults": {
+              "unit": "s",
+              "min": 0
+            },
+            "overrides": [
+              {
+                "matcher": {
+                  "id": "byName",
+                  "options": "https://10.208.1.11/healthz"
+                },
+                "properties": [
+                  {
+                    "id": "displayName",
+                    "value": "Entrada HTTPS · vm01"
+                  }
+                ]
+              },
+              {
+                "matcher": {
+                  "id": "byName",
+                  "options": "https://10.208.1.40/healthz"
+                },
+                "properties": [
+                  {
+                    "id": "displayName",
+                    "value": "Entrada HTTPS · vm03"
+                  }
+                ]
+              }
+            ]
+          },
           "options": {
-            "renameByName": {
-              "alertname": "Alert",
-              "instance": "Target"
+            "legend": {
+              "showLegend": true,
+              "displayMode": "list",
+              "placement": "bottom"
+            },
+            "tooltip": {
+              "mode": "multi"
+            }
+          }
+        },
+        {
+          "id": 9,
+          "type": "timeseries",
+          "title": "Mensagens no RabbitMQ",
+          "description": "Mensagens prontas para entrega e mensagens que aguardam confirmação.",
+          "gridPos": {
+            "x": 8,
+            "y": 32,
+            "w": 8,
+            "h": 7
+          },
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "targets": [
+            {
+              "datasource": {
+                "type": "prometheus",
+                "uid": "prometheus"
+              },
+              "refId": "A",
+              "expr": "sum(rabbitmq_queue_messages_ready{job=\"rabbitmq\"})",
+              "legendFormat": "Aguardando entrega",
+              "instant": false,
+              "range": true,
+              "format": "time_series"
+            },
+            {
+              "datasource": {
+                "type": "prometheus",
+                "uid": "prometheus"
+              },
+              "refId": "B",
+              "expr": "sum(rabbitmq_queue_messages_unacked{job=\"rabbitmq\"})",
+              "legendFormat": "Aguardando confirmação",
+              "instant": false,
+              "range": true,
+              "format": "time_series"
+            }
+          ],
+          "fieldConfig": {
+            "defaults": {
+              "unit": "short",
+              "min": 0
+            },
+            "overrides": []
+          },
+          "options": {
+            "legend": {
+              "showLegend": true,
+              "displayMode": "list",
+              "placement": "bottom"
+            },
+            "tooltip": {
+              "mode": "multi"
+            }
+          }
+        },
+        {
+          "id": 10,
+          "type": "timeseries",
+          "title": "Logs recebidos pelo Loki",
+          "description": "Média de linhas recebidas por segundo nos últimos cinco minutos.",
+          "gridPos": {
+            "x": 16,
+            "y": 32,
+            "w": 8,
+            "h": 7
+          },
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "targets": [
+            {
+              "datasource": {
+                "type": "prometheus",
+                "uid": "prometheus"
+              },
+              "refId": "A",
+              "expr": "sum(rate(loki_distributor_lines_received_total{job=\"loki\"}[5m])) or (0 * max(up{job=\"loki\"} == 1))",
+              "legendFormat": "Linhas recebidas",
+              "instant": false,
+              "range": true,
+              "format": "time_series"
+            }
+          ],
+          "fieldConfig": {
+            "defaults": {
+              "unit": "suffix: linhas/s",
+              "min": 0
+            },
+            "overrides": []
+          },
+          "options": {
+            "legend": {
+              "showLegend": true,
+              "displayMode": "list",
+              "placement": "bottom"
+            },
+            "tooltip": {
+              "mode": "multi"
             }
           }
         }
       ]
-    },
-    {
-      "id": 7,
-      "type": "timeseries",
-      "title": "HTTPS probe duration",
-      "description": "End-to-end duration measured by Blackbox Exporter.",
-      "gridPos": {
-        "x": 0,
-        "y": 16,
-        "w": 12,
-        "h": 8
-      },
-      "datasource": {
-        "type": "prometheus",
-        "uid": "prometheus"
-      },
-      "targets": [
-        {
-          "datasource": {
-            "type": "prometheus",
-            "uid": "prometheus"
-          },
-          "refId": "A",
-          "expr": "probe_duration_seconds{job=\"private_endpoints\",module=\"https_ready\"}",
-          "legendFormat": "{{instance}}",
-          "instant": false,
-          "range": true,
-          "format": "time_series"
-        }
-      ],
-      "fieldConfig": {
-        "defaults": {
-          "unit": "s",
-          "min": 0
-        },
-        "overrides": []
-      },
-      "options": {
-        "legend": {
-          "showLegend": true,
-          "displayMode": "list",
-          "placement": "bottom"
-        },
-        "tooltip": {
-          "mode": "multi"
-        }
-      }
-    },
-    {
-      "id": 8,
-      "type": "timeseries",
-      "title": "Platform scrape health",
-      "description": "1 indicates a successful metrics scrape. This does not measure application readiness.",
-      "gridPos": {
-        "x": 12,
-        "y": 16,
-        "w": 12,
-        "h": 8
-      },
-      "datasource": {
-        "type": "prometheus",
-        "uid": "prometheus"
-      },
-      "targets": [
-        {
-          "datasource": {
-            "type": "prometheus",
-            "uid": "prometheus"
-          },
-          "refId": "A",
-          "expr": "up{job=~\"grafana|loki|prometheus|rabbitmq\"}",
-          "legendFormat": "{{job}}",
-          "instant": false,
-          "range": true,
-          "format": "time_series"
-        }
-      ],
-      "fieldConfig": {
-        "defaults": {
-          "unit": "short",
-          "min": 0
-        },
-        "overrides": []
-      },
-      "options": {
-        "legend": {
-          "showLegend": true,
-          "displayMode": "list",
-          "placement": "bottom"
-        },
-        "tooltip": {
-          "mode": "multi"
-        }
-      }
-    },
-    {
-      "id": 9,
-      "type": "timeseries",
-      "title": "RabbitMQ messages",
-      "description": "Ready and unacknowledged messages reported by the monitored broker.",
-      "gridPos": {
-        "x": 0,
-        "y": 24,
-        "w": 12,
-        "h": 8
-      },
-      "datasource": {
-        "type": "prometheus",
-        "uid": "prometheus"
-      },
-      "targets": [
-        {
-          "datasource": {
-            "type": "prometheus",
-            "uid": "prometheus"
-          },
-          "refId": "A",
-          "expr": "sum(rabbitmq_queue_messages_ready{job=\"rabbitmq\"})",
-          "legendFormat": "Ready",
-          "instant": false,
-          "range": true,
-          "format": "time_series"
-        },
-        {
-          "datasource": {
-            "type": "prometheus",
-            "uid": "prometheus"
-          },
-          "refId": "B",
-          "expr": "sum(rabbitmq_queue_messages_unacked{job=\"rabbitmq\"})",
-          "legendFormat": "Unacknowledged",
-          "instant": false,
-          "range": true,
-          "format": "time_series"
-        }
-      ],
-      "fieldConfig": {
-        "defaults": {
-          "unit": "short",
-          "min": 0
-        },
-        "overrides": []
-      },
-      "options": {
-        "legend": {
-          "showLegend": true,
-          "displayMode": "list",
-          "placement": "bottom"
-        },
-        "tooltip": {
-          "mode": "multi"
-        }
-      }
-    },
-    {
-      "id": 10,
-      "type": "timeseries",
-      "title": "Loki ingestion",
-      "description": "Log lines accepted per second, averaged over five minutes. Zero while the distributor receives no lines and its metrics remain available.",
-      "gridPos": {
-        "x": 12,
-        "y": 24,
-        "w": 12,
-        "h": 8
-      },
-      "datasource": {
-        "type": "prometheus",
-        "uid": "prometheus"
-      },
-      "targets": [
-        {
-          "datasource": {
-            "type": "prometheus",
-            "uid": "prometheus"
-          },
-          "refId": "A",
-          "expr": "sum(rate(loki_distributor_lines_received_total{job=\"loki\"}[5m])) or (0 * max(up{job=\"loki\"} == 1))",
-          "legendFormat": "Lines received",
-          "instant": false,
-          "range": true,
-          "format": "time_series"
-        }
-      ],
-      "fieldConfig": {
-        "defaults": {
-          "unit": "suffix: lines/s",
-          "min": 0
-        },
-        "overrides": []
-      },
-      "options": {
-        "legend": {
-          "showLegend": true,
-          "displayMode": "list",
-          "placement": "bottom"
-        },
-        "tooltip": {
-          "mode": "multi"
-        }
-      }
     }
-  ]
+  ],
+  "description": "Estado da rede privada e da coleta de métricas nas máquinas do hackathon."
 }
