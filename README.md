@@ -6,7 +6,7 @@
 | Backup e recuperação do PostgreSQL | [Backup físico e receptor de WAL](recovery/compose.yaml), [timer diário](recovery/hackathon-base-backup.timer), [teste de recuperação](recovery/test-pitr) |
 | Redis e Sentinel | [Compose](cache/compose.yaml), [configuração por host](cache/start) |
 | RabbitMQ | [Nó da plataforma](platform/compose.yaml), [demais nós](broker/compose.yaml), [configuração do cluster](broker/start) |
-| Prometheus, Grafana, Loki e Blackbox Exporter | [Compose da plataforma](platform/compose.yaml), [coleta de métricas](platform/prometheus.yml), [alertas](platform/alerts.yml) |
+| Prometheus, Grafana, Loki e Blackbox Exporter | [Compose da plataforma](platform/compose.yaml), [coleta de métricas](platform/prometheus.yml), [alertas](platform/alerts.yml), [métricas das cinco VMs](node-metrics/README.md) |
 | Entrada HTTPS | [HAProxy](gateway/haproxy.cfg), [Nginx](edge/nginx.conf) |
 | Terraform | [Rede e volumes da plataforma](platform/terraform/main.tf), [Garage](garage/terraform/main.tf) |
 | Desenvolvimento local | [Compose com PostgreSQL, Redis, RabbitMQ e Keycloak](local/compose.yaml), [variáveis de ambiente](local/.env.example), [inicialização](local/bootstrap) |

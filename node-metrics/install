@@ -1,0 +1,37 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+cd "$(dirname "$0")"
+: "${1:?Pass the private address assigned to this VM}"
+address=$1
+ip -o -4 addr show | awk '{print $4}' | cut -d/ -f1 | grep -Fxq "$address"
+config=/etc/lighthouse-node-metrics
+lib=/usr/local/lib/lighthouse-node-metrics
+openssl verify -purpose sslserver -verify_ip "$address" -CAfile "$config/ca.crt" "$config/server.crt"
+test -s "$config/server.key"
+work=$(mktemp -d)
+trap 'rm -r "$work"' EXIT
+version=1.13.1
+archive="node_exporter-$version.linux-amd64"
+test "$(uname -m)" = x86_64
+curl --fail --silent --show-error --location --proto '=https' --proto-redir '=https' --retry 2 -o "$work/archive" "https://github.com/prometheus/node_exporter/releases/download/v$version/$archive.tar.gz"
+echo "5c00c5234f1ee45900b25539a5a0ab82146a098c15c16a4ec3bc855b597a6477  $work/archive" | sha256sum -c
+tar -xzf "$work/archive" -C "$work" "$archive/node_exporter"
+install -d -m 755 "$lib"
+install -m 755 "$work/$archive/node_exporter" "$lib/node_exporter.new"
+mv -f "$lib/node_exporter.new" "$lib/node_exporter"
+install -m 644 web.yml "$lib/web.yml"
+printf 'NODE_ADDRESS=%s\n' "$address" > "$config/listener"
+unit=lighthouse-node-exporter.service
+install -m 644 "$unit" "/etc/systemd/system/$unit"
+if [[ "$address" == 10.208.1.35 ]]; then
+  : "${2:?Pass the private Prometheus Docker network name on vm04}"
+  subnet=$(docker network inspect --format '{{range .IPAM.Config}}{{println .Subnet}}{{end}}' "$2" | awk '/^[0-9.]+\/[0-9]+$/ {print}')
+  python3 -c 'import ipaddress,sys; n=ipaddress.IPv4Network(sys.argv[1]); sys.exit(0 if n.is_private and n.prefixlen >= 16 else 1)' "$subnet"
+  install -d -m 755 "/etc/systemd/system/$unit.d"
+  printf '[Service]\nIPAddressAllow=%s\n' "$subnet" > "/etc/systemd/system/$unit.d/prometheus.conf"
+fi
+systemctl daemon-reload
+systemctl enable "$unit"
+systemctl restart "$unit"
+systemctl is-active --quiet "$unit"

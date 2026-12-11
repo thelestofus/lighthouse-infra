@@ -49,5 +49,23 @@ scrape_configs:
       - target_label: __address__
         replacement: blackbox:9115
 
+  - job_name: node
+    scheme: https
+    tls_config:
+      ca_file: /prometheus/node-metrics-tls/ca.crt
+      cert_file: /prometheus/node-metrics-tls/client.crt
+      key_file: /prometheus/node-metrics-tls/client.key
+    static_configs:
+      - targets: ["10.208.1.11:9100"]
+        labels: {machine: vm01}
+      - targets: ["10.208.1.24:9100"]
+        labels: {machine: vm02}
+      - targets: ["10.208.1.40:9100"]
+        labels: {machine: vm03}
+      - targets: ["10.208.1.35:9100"]
+        labels: {machine: vm04}
+      - targets: ["10.208.1.5:9100"]
+        labels: {machine: vs01}
+
 rule_files:
   - /etc/prometheus/alerts.yml

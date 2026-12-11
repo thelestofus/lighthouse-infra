@@ -1,0 +1,24 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+volume=${1:?Pass the existing Prometheus data volume name}
+image=${2:?Pass the pinned Prometheus image used by this stack}
+[[ "$image" =~ ^prom/prometheus(:[a-zA-Z0-9._-]+)?@sha256:[a-f0-9]{64}$ ]]
+test "$(hostname -s)" = hack26-g6-vm04
+source=/etc/lighthouse-node-metrics-client
+openssl verify -purpose sslclient -CAfile "$source/ca.crt" "$source/client.crt"
+docker volume inspect "$volume" >/dev/null
+tar -C "$source" -cf - ca.crt client.crt client.key | docker run --rm -i --network none \
+  --read-only --user 65534:65534 --cap-drop ALL --security-opt no-new-privileges \
+  --mount "type=volume,source=$volume,target=/prometheus" --entrypoint /bin/sh "$image" -ec '
+    umask 077
+    dir=/prometheus/node-metrics-tls
+    mkdir -p "$dir"
+    temporary=$(mktemp -d "$dir/.tls-XXXXXX")
+    trap '\''rm -r "$temporary"'\'' EXIT
+    tar -xf - -C "$temporary"
+    for file in ca.crt client.crt client.key; do
+      chmod 600 "$temporary/$file"
+      mv "$temporary/$file" "$dir/$file"
+    done
+  '

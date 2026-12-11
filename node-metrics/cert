@@ -1,0 +1,58 @@
+#!/usr/bin/env bash
+set -euo pipefail
+umask 077
+action=${1:?Use request or sign}
+name=${2:?Use a VM name or prometheus}
+case "$name" in
+  vm01) address=10.208.1.11 ;;
+  vm02) address=10.208.1.24 ;;
+  vm03) address=10.208.1.40 ;;
+  vm04) address=10.208.1.35 ;;
+  vs01) address=10.208.1.5 ;;
+  prometheus) address= ;;
+  *) exit 64 ;;
+esac
+if [[ "$action" == request ]]; then
+  directory=/etc/lighthouse-node-metrics
+  role=server
+  if [[ "$name" == prometheus ]]; then
+    directory=/etc/lighthouse-node-metrics-client
+    role=client
+    test "$(hostname -s)" = hack26-g6-vm04
+  else
+    test "$(hostname -s)" = "hack26-g6-$name"
+  fi
+  install -d -m 700 "$directory"
+  exec 9>"$directory/cert.lock"
+  flock 9
+  if [[ ! -e "$directory/$role.key" ]]; then
+    openssl genpkey -algorithm EC -pkeyopt ec_paramgen_curve:P-256 -out "$directory/$role.key.new"
+    mv "$directory/$role.key.new" "$directory/$role.key"
+  fi
+  exec openssl req -new -key "$directory/$role.key" -subj "/CN=lighthouse-$name"
+fi
+[[ "$action" == sign && "$(hostname -s)" == hack26-g6-vm04 ]] || exit 64
+authority=/etc/lighthouse-node-metrics-ca
+install -d -m 700 "$authority"
+exec 9>"$authority/cert.lock"
+flock 9
+if [[ ! -e "$authority/ca.key" && ! -e "$authority/ca.crt" ]]; then
+  openssl req -x509 -newkey ec -pkeyopt ec_paramgen_curve:P-256 -nodes -days 1825 -sha256 \
+    -subj '/CN=Lighthouse Host Metrics CA' -addext 'basicConstraints=critical,CA:TRUE' -addext 'keyUsage=critical,keyCertSign,cRLSign' \
+    -keyout "$authority/ca.key.new" -out "$authority/ca.crt.new"
+  mv "$authority/ca.key.new" "$authority/ca.key"
+  mv "$authority/ca.crt.new" "$authority/ca.crt"
+fi
+work=$(mktemp -d)
+trap 'rm -r "$work"' EXIT
+cat > "$work/request"
+openssl req -in "$work/request" -verify -noout >&2
+printf 'basicConstraints=critical,CA:FALSE\nkeyUsage=critical,digitalSignature\n' > "$work/extensions"
+if [[ -n "$address" ]]; then
+  printf 'extendedKeyUsage=serverAuth\nsubjectAltName=IP:%s\n' "$address" >> "$work/extensions"
+else
+  printf 'extendedKeyUsage=clientAuth\n' >> "$work/extensions"
+fi
+serial=$(openssl rand -hex 16)
+openssl x509 -req -in "$work/request" -CA "$authority/ca.crt" -CAkey "$authority/ca.key" \
+  -set_serial "0x$serial" -sha256 -days 365 -extfile "$work/extensions"

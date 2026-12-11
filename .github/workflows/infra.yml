@@ -20,6 +20,8 @@ jobs:
           ./tf fmt -check
           ./tf init -backend=false -lockfile=readonly
           ./tf validate
+      - run: shellcheck node-metrics/install node-metrics/install-client node-metrics/cert
+      - run: python3 tests/check-host-metrics.py
       - run: python3 tests/check-gateway-limit.py
       - run: docker compose -f gateway/compose.yaml config -q && sh -n gateway/start
       - run: docker compose -f platform/compose.yaml config -q
