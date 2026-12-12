@@ -117,3 +117,17 @@ sudo docker exec hackathon-garage /garage node id
 Na criação inicial, use `/garage node connect ID@IP:3901` dentro do container para conectar os peers pelos IDs retornados. Confira os três IDs em `/garage status`. Atribua cada ID à sua zona de host com `/garage layout assign -z NOME_DA_VM -c 20GiB ID`. Revise `/garage layout show` e aplique a versão indicada com `/garage layout apply --version VERSAO`. Os 20 GiB por nó definem a capacidade anunciada para alocação. O sistema de arquivos é compartilhado com o Docker e exige monitoramento de espaço livre.
 
 A API S3 escuta no loopback de cada host, porta 3900. Para uso por clientes em outras VMs, prepare uma entrada interna com TLS. Verifique a saúde dos três nós e a escrita e leitura de um objeto por nós distintos antes de liberar o serviço. Para interromper o serviço preservando dados e metadados, pare seus containers. O backup de objetos exige uma cópia independente dos volumes das três VMs.
+
+## Redis do Lighthouse na vm02
+
+O Integrations usa um Redis próprio para limitar as perguntas à IA. O diretório `lighthouse-cache` contém o Terraform da rede interna `lighthouse-cache` e do container `lighthouse-redis`. O Redis não grava em disco e não publica portas. A perda do conteúdo apenas zera os contadores de limite. Execute na vm02, em um diretório persistente, e preserve o state em `lighthouse-cache/terraform`. Na instalação atual, o diretório fica em `/opt/lighthouse-infra/lighthouse-cache`.
+
+```sh
+cd lighthouse-cache
+sudo ./tf init -lockfile=readonly
+sudo ./tf plan -out=cache.tfplan
+sudo ./tf apply cache.tfplan
+sudo ./tf plan -detailed-exitcode
+```
+
+O Compose da aplicação liga o Integrations à rede externa `lighthouse-cache` e define `LIGHTHOUSE_REDIS_HOST=lighthouse-redis`.

@@ -1,0 +1,4 @@
+#!/bin/sh
+set -eu
+cd "$(dirname "$0")/terraform"
+exec docker run --rm --volume "$PWD:/work" --volume /var/run/docker.sock:/var/run/docker.sock --workdir /work hashicorp/terraform:1.17.3 "$@"
