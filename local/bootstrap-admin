@@ -1,0 +1,33 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+here="$(cd "$(dirname "$0")" && pwd)"
+umask 077
+for key in LIGHTHOUSE_DIRECTORY_CLIENT_SECRET LIGHTHOUSE_PASSWORD_ADMIN; do
+  if ! grep -q "^${key}=." "$here/.env"; then
+    printf '%s=%s\n' "$key" "$(openssl rand -hex 32)" >> "$here/.env"
+  fi
+done
+set -a
+. "$here/.env"
+set +a
+kcadm=(docker compose -p farol-local -f "$here/compose.yaml" --env-file "$here/.env" exec -T keycloak /opt/keycloak/bin/kcadm.sh)
+"${kcadm[@]}" config credentials --server http://localhost:8080 --realm master --user lighthouse-admin --password "$LIGHTHOUSE_KEYCLOAK_ADMIN_PASSWORD" >/dev/null
+if ! "${kcadm[@]}" get roles/admin -r lighthouse >/dev/null 2>&1; then
+  "${kcadm[@]}" create roles -r lighthouse -s name=admin >/dev/null
+fi
+if [ -z "$("${kcadm[@]}" get clients -r lighthouse -q clientId=lighthouse-directory --fields id --format csv --noquotes)" ]; then
+  "${kcadm[@]}" create clients -r lighthouse -f - >/dev/null <<JSON
+{"clientId":"lighthouse-directory","serviceAccountsEnabled":true,"standardFlowEnabled":false,"directAccessGrantsEnabled":false,"publicClient":false,"secret":"$LIGHTHOUSE_DIRECTORY_CLIENT_SECRET"}
+JSON
+fi
+directory_id="$("${kcadm[@]}" get clients -r lighthouse -q clientId=lighthouse-directory --fields id --format csv --noquotes)"
+scope_id="$("${kcadm[@]}" get client-scopes -r lighthouse --fields id,name | jq -er '.[] | select(.name == "kc-admin-api") | .id')"
+"${kcadm[@]}" update "clients/$directory_id/default-client-scopes/$scope_id" -r lighthouse --no-merge
+"${kcadm[@]}" add-roles -r lighthouse --uusername service-account-lighthouse-directory --cclientid realm-management --rolename manage-users --rolename view-realm
+if [ -z "$("${kcadm[@]}" get users -r lighthouse -q username=lighthouse.local.admin -q exact=true --fields id --format csv --noquotes)" ]; then
+  "${kcadm[@]}" create users -r lighthouse -f - >/dev/null <<JSON
+{"username":"lighthouse.local.admin","firstName":"Local","lastName":"Admin","email":"lighthouse.local.admin@example.invalid","enabled":true,"emailVerified":true,"credentials":[{"type":"password","value":"$LIGHTHOUSE_PASSWORD_ADMIN","temporary":false}]}
+JSON
+  "${kcadm[@]}" add-roles -r lighthouse --uusername lighthouse.local.admin --rolename admin
+fi

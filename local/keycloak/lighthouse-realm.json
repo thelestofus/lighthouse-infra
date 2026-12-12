@@ -38,7 +38,8 @@
       {
         "name": "finance",
         "description": "Financial stage of applicable paid requests"
-      }
+      },
+      { "name": "admin", "description": "Lighthouse users and AI administration" }
     ]
   },
   "clients": [
