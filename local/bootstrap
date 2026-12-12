@@ -45,4 +45,6 @@ if [ -z "$("${kcadm[@]}" get clients -r lighthouse -q clientId=lighthouse-local-
 JSON
 fi
 
+"$here/bootstrap-admin"
+
 "${compose[@]}" ps --format '{{.Service}} {{.Status}}'

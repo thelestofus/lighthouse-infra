@@ -5,6 +5,7 @@ set -a
 . "$here/.env"
 set +a
 case "${1:?usage: token USERNAME}" in
+  lighthouse.local.admin) password="$LIGHTHOUSE_PASSWORD_ADMIN" ;;
   adriana.esteves) password="$LIGHTHOUSE_PASSWORD_EMPLOYEE" ;;
   adriana.ramos) password="$LIGHTHOUSE_PASSWORD_MANAGER" ;;
   pedro.almeida.training) password="$LIGHTHOUSE_PASSWORD_TRAINING" ;;
